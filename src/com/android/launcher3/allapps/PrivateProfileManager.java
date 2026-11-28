@@ -46,6 +46,7 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.util.Log;
@@ -103,6 +104,12 @@ public class PrivateProfileManager extends UserProfileManager {
     private static final int MASK_VIEW_DELAY = 400;
     private static final int NO_DELAY = 0;
     private static final int CONTAINER_OPACITY_DURATION = 150;
+    // Unlock retry: some ROMs ship the private profile with enablePrivateSpaceFeatures off. The
+    // credential is then verified before the profile is running, so CE storage stays locked
+    // after the first prompt and only a second prompt unlocks it.
+    private static final long UNLOCK_RETRY_POLL_MS = 500;
+    private static final long UNLOCK_RETRY_STUCK_MS = 2000;
+    private static final long UNLOCK_RETRY_TIMEOUT_MS = 60_000;
     private final ActivityAllAppsContainerView<?> mAllApps;
     private final Predicate<UserHandle> mPrivateProfileMatcher;
     private final int mPsHeaderHeight;
@@ -134,6 +141,9 @@ public class PrivateProfileManager extends UserProfileManager {
     private ConstraintLayout mFloatingMaskView;
     private final String mLockedStateContentDesc;
     private final String mUnLockedStateContentDesc;
+    // Bumped on every lock/unlock request to cancel a pending unlock retry check.
+    // Only accessed on UI_HELPER_EXECUTOR.
+    private int mUnlockRetryToken;
 
     public PrivateProfileManager(UserManager userManager,
             ActivityAllAppsContainerView<?> allApps,
@@ -305,12 +315,50 @@ public class PrivateProfileManager extends UserProfileManager {
      * If {@link SecurityException} is thrown, prompts the user to set this launcher as HOME app.
      */
     private void setQuietModeSafely(boolean enable, UserHandle userHandle) {
+        // An unlock request made while quiet mode is already off is itself the second prompt.
+        boolean retryIfStuck = !enable && mUserManager.isQuietModeEnabled(userHandle);
         try {
             mUserManager.requestQuietModeEnabled(enable, userHandle);
         } catch (SecurityException ex) {
             ApiWrapper.INSTANCE.get(mAllApps.mActivityContext)
                     .assignDefaultHomeRole(mAllApps.mActivityContext);
+            return;
         }
+        int token = ++mUnlockRetryToken;
+        if (retryIfStuck) {
+            checkUnlockStuck(userHandle, token, SystemClock.uptimeMillis(), -1);
+        }
+    }
+
+    /**
+     * After an unlock request, waits for the credential prompt to finish. If the profile is
+     * running (quiet mode off) but still not unlocked for {@link #UNLOCK_RETRY_STUCK_MS}, asks
+     * for the credential once more.
+     */
+    private void checkUnlockStuck(UserHandle user, int token, long startMs, long stuckSinceMs) {
+        UI_HELPER_EXECUTOR.getHandler().postDelayed(() -> {
+            if (token != mUnlockRetryToken) {
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (now - startMs > UNLOCK_RETRY_TIMEOUT_MS) {
+                return;
+            }
+            if (mUserManager.isQuietModeEnabled(user)) {
+                // Credential prompt still showing, or cancelled: keep waiting until the timeout.
+                checkUnlockStuck(user, token, startMs, -1);
+            } else if (mUserManager.isUserUnlocked(user)) {
+                return;
+            } else if (stuckSinceMs < 0 || now - stuckSinceMs < UNLOCK_RETRY_STUCK_MS) {
+                checkUnlockStuck(user, token, startMs, stuckSinceMs < 0 ? now : stuckSinceMs);
+            } else {
+                try {
+                    mUserManager.requestQuietModeEnabled(false, user);
+                } catch (SecurityException ex) {
+                    Log.w("PrivateProfileManager", "Unlock retry failed", ex);
+                }
+            }
+        }, UNLOCK_RETRY_POLL_MS);
     }
 
     /**

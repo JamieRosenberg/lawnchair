@@ -65,6 +65,9 @@ fun appsState(
 class App(context: Context, private val info: LauncherActivityInfo) {
 
     val label get() = info.label.toString()
+
+    // Adds the profile badge text (e.g. "Private Chrome") so profile copies can be told apart.
+    val displayLabel = context.packageManager.getUserBadgedLabel(info.label, info.user).toString()
     val icon: Bitmap
     val key = ComponentKey(info.componentName, info.user)
 

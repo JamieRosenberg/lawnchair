@@ -24,6 +24,8 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.os.UserManager
+import android.provider.Settings
 import android.util.Pair
 import android.view.Display
 import android.view.View
@@ -62,6 +64,7 @@ import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.pm.UserCache
 import com.android.launcher3.popup.SystemShortcut
 import com.android.launcher3.shortcuts.DeepShortcutView
 import com.android.launcher3.statemanager.StateManager
@@ -447,6 +450,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         super.onResume()
         restartIfPending()
+        lockPrivateSpaceOncePerBoot()
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -488,6 +492,33 @@ class LawnchairLauncher : QuickstepLauncher() {
             sRestartFlags and FLAG_RECREATE != 0 -> {
                 sRestartFlags = 0
                 recreate()
+            }
+        }
+    }
+
+    /**
+     * Locks Private Space once per boot. On ROMs that ship the private profile with its
+     * auto-lock flags off it otherwise comes back unlocked after a restart. Runs from onResume
+     * because requestQuietModeEnabled needs the foreground default launcher.
+     */
+    private fun lockPrivateSpaceOncePerBoot() {
+        Executors.UI_HELPER_EXECUTOR.execute {
+            val bootCount = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            if (bootCount < 0 || prefs.privateSpaceLockedBootCount.get() == bootCount) {
+                return@execute
+            }
+            val userCache = UserCache.INSTANCE.get(this)
+            // Profiles load asynchronously; an empty list means not loaded yet (user 0 is always there).
+            if (userCache.userProfiles.isEmpty()) return@execute
+            val privateUser = userCache.userProfiles.firstOrNull { userCache.getUserInfo(it).isPrivate }
+            val userManager = getSystemService(UserManager::class.java)
+            try {
+                if (privateUser != null && !userManager.isQuietModeEnabled(privateUser)) {
+                    userManager.requestQuietModeEnabled(true, privateUser)
+                }
+                prefs.privateSpaceLockedBootCount.set(bootCount)
+            } catch (e: SecurityException) {
+                // Not the foreground default launcher (yet): try again on the next resume.
             }
         }
     }

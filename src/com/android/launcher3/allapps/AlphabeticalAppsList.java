@@ -235,7 +235,8 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
             appSteam = appSteam.filter(mItemFilter);
             if (mPrivateProviderManager != null) {
                 privateAppStream = privateAppStream
-                        .filter(mPrivateProviderManager.getItemInfoMatcher());
+                        .filter(mPrivateProviderManager.getItemInfoMatcher())
+                        .filter(info -> !isHiddenApp(info));
             }
         }
         appSteam = appSteam.sorted(mAppNameComparator);
@@ -431,6 +432,14 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
         return position;
     }
 
+
+    /**
+     * Lets subclasses hide apps in the private space section, which is not filtered by
+     * {@link #mItemFilter}.
+     */
+    protected boolean isHiddenApp(AppInfo info) {
+        return false;
+    }
 
     /**
      * Checks if the provided list of apps are from the work/private profile.

@@ -69,7 +69,7 @@ fun AppItem(
     endWidget: (@Composable () -> Unit)? = null,
 ) {
     AppItem(
-        label = app.label,
+        label = app.displayLabel,
         icon = app.icon,
         onClick = { onClick(app) },
         widget = widget,
