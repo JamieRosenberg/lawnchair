@@ -283,6 +283,11 @@ public class LauncherModel implements InstallSessionTracker.Callback {
                 || UserCache.ACTION_PROFILE_UNLOCKED.equals(action)) {
             enqueueModelUpdateTask(new UserLockStateChangedTask(
                     user, UserCache.ACTION_PROFILE_UNLOCKED.equals(action)));
+            // Some ROMs ship Private Space with enablePrivateSpaceFeatures off, so
+            // PROFILE_AVAILABLE/UNAVAILABLE never arrive. Re-check availability here too
+            // (idempotent where both broadcasts are sent).
+            enqueueModelUpdateTask(new PackageUpdatedTask(
+                    PackageUpdatedTask.OP_USER_AVAILABILITY_CHANGE, user));
         } else if (UserCache.ACTION_PROFILE_ADDED.equals(action)
                 || UserCache.ACTION_PROFILE_REMOVED.equals(action)) {
             forceReload();
