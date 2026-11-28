@@ -511,7 +511,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             // Profiles load asynchronously; an empty list means not loaded yet (user 0 is always there).
             if (userCache.userProfiles.isEmpty()) return@execute
             val privateUser = userCache.userProfiles.firstOrNull { userCache.getUserInfo(it).isPrivate }
-            val userManager = getSystemService(UserManager::class.java)
+            val userManager = getSystemService(UserManager::class.java) ?: return@execute
             try {
                 if (privateUser != null && !userManager.isQuietModeEnabled(privateUser)) {
                     userManager.requestQuietModeEnabled(true, privateUser)
