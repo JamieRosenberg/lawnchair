@@ -20,13 +20,16 @@ import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
+import android.os.Process
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
 import com.android.launcher3.AppFilter
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.Utilities
@@ -74,7 +77,18 @@ class App(context: Context, private val info: LauncherActivityInfo) {
     init {
         val appInfo = AppInfo(context, info, info.user)
         LauncherAppState.getInstance(context).iconCache.getTitleAndIcon(appInfo, false)
-        icon = appInfo.bitmap.icon
+        icon = badged(context, appInfo.bitmap.icon)
+    }
+
+    // Adds the system profile badge (e.g. the Private Space lock) to the icon, matching the label.
+    private fun badged(context: Context, icon: Bitmap): Bitmap {
+        if (info.user == Process.myUserHandle()) return icon
+        return try {
+            context.packageManager.getUserBadgedIcon(BitmapDrawable(context.resources, icon), info.user)
+                .toBitmap(icon.width, icon.height)
+        } catch (e: RuntimeException) {
+            icon
+        }
     }
 
     fun toAppInfo(context: Context): AppInfo {

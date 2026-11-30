@@ -295,6 +295,24 @@ public class WindowManagerProxy implements ResourceBasedOverride, SafeCloseable 
     }
 
     /**
+     * False when the system has no navigation bar at all, e.g. phones with physical nav keys
+     * where the OEM setting removes it (Unihertz has_navigation_bar=0).
+     */
+    protected boolean hasNavigationBar(Context context) {
+        if (!Utilities.ATLEAST_R) {
+            return true;
+        }
+        try {
+            Insets nav = context.getSystemService(WindowManager.class).getMaximumWindowMetrics()
+                    .getWindowInsets()
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars());
+            return nav.left > 0 || nav.top > 0 || nav.right > 0 || nav.bottom > 0;
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    /**
      * Returns a list of possible WindowBounds for the display keyed on the 4
      * surface rotations
      */
@@ -345,6 +363,9 @@ public class WindowManagerProxy implements ResourceBasedOverride, SafeCloseable 
         navbarWidthLandscape = isTabletOrGesture
                 ? 0
                 : getDimenByName(systemRes, NAVBAR_LANDSCAPE_LEFT_RIGHT_SIZE);
+        if (!hasNavigationBar(context)) {
+            navBarHeightPortrait = navBarHeightLandscape = navbarWidthLandscape = 0;
+        }
 
         List<WindowBounds> result = new ArrayList<>(4);
         Point tempSize = new Point();

@@ -67,8 +67,12 @@ class LawnchairWindowManagerProxy(context: Context) : WindowManagerProxy(Utiliti
         val isLargeScreen = config.smallestScreenWidthDp > MIN_TABLET_WIDTH
         val isGesture = isGestureNav(context)
         val isPortrait = config.screenHeightDp > config.screenWidthDp
+        // Phones with physical nav keys can remove the nav bar entirely (e.g. Unihertz
+        // has_navigation_bar=0); the system then reports no nav bar, so reserve no space for one.
+        val realNav = oldInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+        val hasNavBar = realNav.left > 0 || realNav.top > 0 || realNav.right > 0 || realNav.bottom > 0
 
-        val bottomNav = if (isLargeScreen) {
+        val bottomNav = if (isLargeScreen || !hasNavBar) {
             0
         } else if (isPortrait) {
             getDimenByName(systemRes, ResourceUtils.NAVBAR_HEIGHT)
@@ -79,7 +83,7 @@ class LawnchairWindowManagerProxy(context: Context) : WindowManagerProxy(Utiliti
         }
         var leftNav = navInsets.left
         var rightNav = navInsets.right
-        if (!isLargeScreen && !isGesture && !isPortrait) {
+        if (!isLargeScreen && hasNavBar && !isGesture && !isPortrait) {
             val navBarWidth = getDimenByName(systemRes, ResourceUtils.NAVBAR_LANDSCAPE_LEFT_RIGHT_SIZE)
             when (getRotation(context)) {
                 Surface.ROTATION_90 -> rightNav = navBarWidth

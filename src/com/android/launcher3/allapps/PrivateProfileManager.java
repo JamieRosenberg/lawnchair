@@ -107,8 +107,9 @@ public class PrivateProfileManager extends UserProfileManager {
     // Unlock retry: some ROMs ship the private profile with enablePrivateSpaceFeatures off. The
     // credential is then verified before the profile is running, so CE storage stays locked
     // after the first prompt and only a second prompt unlocks it.
-    private static final long UNLOCK_RETRY_POLL_MS = 500;
-    private static final long UNLOCK_RETRY_STUCK_MS = 2000;
+    private static final long UNLOCK_RETRY_POLL_MS = 250;
+    // Long enough for the profile to start (~0.2 s) after the first prompt, short enough to feel prompt.
+    private static final long UNLOCK_RETRY_STUCK_MS = 750;
     private static final long UNLOCK_RETRY_TIMEOUT_MS = 60_000;
     private final ActivityAllAppsContainerView<?> mAllApps;
     private final Predicate<UserHandle> mPrivateProfileMatcher;
