@@ -68,9 +68,11 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
 
 class PreferenceManager2 private constructor(private val context: Context) :
     PreferenceManager,
@@ -93,6 +95,12 @@ class PreferenceManager2 private constructor(private val context: Context) :
     )
 
     override val preferencesDataStore = context.preferencesDataStore
+
+    // Scooby (upstream #6897 core): in-memory copy of the DataStore, kept current in init.
+    @Volatile
+    private var cachedPreferences: Preferences = runBlocking { preferencesDataStore.data.first() }
+
+    fun getCachedPreferences(): Preferences = cachedPreferences
     private val reloadHelper = ReloadHelper(context)
 
     val darkStatusBar = preference(
@@ -739,6 +747,10 @@ class PreferenceManager2 private constructor(private val context: Context) :
     )
 
     init {
+        preferencesDataStore.data
+            .onEach { cachedPreferences = it }
+            .launchIn(scope)
+
         initializeIconShape(iconShape.firstBlocking())
         iconShape.get()
             .drop(1)
