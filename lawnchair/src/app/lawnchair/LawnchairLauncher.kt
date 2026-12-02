@@ -278,6 +278,20 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
+    // Back after the search field has lost focus (so onKeyPreIme no longer sees it): clear an
+    // active drawer search instead of closing the drawer. From upstream #7054, minus its
+    // focus-only check so Back with an empty query still closes the drawer.
+    override fun onStateBack() {
+        val searchUi = mAppsView?.searchUiManager
+        val hasQuery = !searchUi?.editText?.text.isNullOrBlank()
+        if (isInState(LauncherState.ALL_APPS) && (mAppsView?.isSearching == true || hasQuery)) {
+            searchUi?.resetSearch()
+            allAppsController.animateAllAppsToNoScale()
+        } else {
+            super.onStateBack()
+        }
+    }
+
     override fun createTouchControllers(): Array<TouchController> {
         val verticalSwipeController = VerticalSwipeTouchController(this, gestureController)
         return arrayOf<TouchController>(verticalSwipeController) + super.createTouchControllers()

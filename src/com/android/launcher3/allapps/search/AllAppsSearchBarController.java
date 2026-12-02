@@ -24,6 +24,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnFocusChangeListener;
+import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 import android.widget.TextView.OnEditorActionListener;
@@ -132,13 +133,24 @@ public class AllAppsSearchBarController
 
     @Override
     public boolean onBackKey() {
-        // Only hide the search field if there is no query
+        // Scooby: Back first hides the keyboard (keeping the query and results), then clears
+        // the query, and only then falls through so the drawer can close.
+        if (isImeVisible()) {
+            mInput.hideKeyboard(/* clearFocus= */ false);
+            return true;
+        }
         String query = Utilities.trim(mInput.getEditableText().toString());
         if (!query.isEmpty()) {
             reset();
             return true;
         }
         return false;
+    }
+
+    private boolean isImeVisible() {
+        WindowInsets insets = Utilities.ATLEAST_R ? mInput.getRootWindowInsets() : null;
+        // Pre-R (or no insets yet): a focused field is the best guess that the IME is up.
+        return insets != null ? insets.isVisible(WindowInsets.Type.ime()) : mInput.isFocused();
     }
 
     @Override
