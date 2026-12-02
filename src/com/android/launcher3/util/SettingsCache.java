@@ -24,6 +24,7 @@ import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Handler;
 import android.provider.Settings;
+import android.util.Log;
 
 import java.util.HashMap;
 import java.util.List;
@@ -94,7 +95,15 @@ public class SettingsCache extends ContentObserver implements SafeCloseable {
     public void onChange(boolean selfChange, Uri uri) {
         // We use default of 1, but if we're getting an onChange call, can assume a non-default
         // value will exist
-        boolean newVal = updateValue(uri, 1 /* Effectively Unused */);
+        boolean newVal;
+        try {
+            newVal = updateValue(uri, 1 /* Effectively Unused */);
+        } catch (SecurityException e) {
+            // LC (upstream #7452): hidden keys (e.g. hide_privatespace_entry_point) aren't
+            // readable by non-system apps on S+; skip the update instead of crashing.
+            Log.d("LC_SettingsCache", "Key not readable, skip update for " + uri);
+            return;
+        }
         if (!mListenerMap.containsKey(uri)) {
             return;
         }
@@ -120,7 +129,13 @@ public class SettingsCache extends ContentObserver implements SafeCloseable {
         if (mKeyCache.containsKey(keySetting)) {
             return mKeyCache.get(keySetting);
         } else {
-            return updateValue(keySetting, defaultValue);
+            try {
+                return updateValue(keySetting, defaultValue);
+            } catch (SecurityException e) {
+                // LC (upstream 3962597): unreadable hidden key, assume false.
+                Log.d("LC_SettingsCache", "Key not readable, assume false for " + keySetting);
+                return false;
+            }
         }
     }
 
