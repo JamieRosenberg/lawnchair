@@ -226,6 +226,12 @@ public class LauncherClient {
     }
 
     private void connect() {
+        // Scooby: the overlay is only the -1 feed page, so don't bind the Google app while the
+        // feed is off. Same path as "Google app not installed"; setEnableFeed + reconnect re-binds.
+        if ((mFlags & 1) == 0) {
+            mActivity.runOnUiThread(() -> setServiceState(0));
+            return;
+        }
         if (!mDestroyed && (!mLauncherService.connect() || !mBaseService.connect())) {
             mActivity.runOnUiThread(() -> setServiceState(0));
         }
