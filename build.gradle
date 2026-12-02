@@ -179,6 +179,8 @@ android {
 
     androidResources {
         generateLocaleConfig true
+        // Scooby: English only (about 4 MB smaller APK).
+        localeFilters += ["en"]
     }
 
     buildFeatures {
@@ -248,7 +250,9 @@ android {
         }
 
         release {
-            resValue("string", "derived_app_name", "Lawnchair")
+            // Scooby: own package ID, so it installs beside Izzy/GitHub Lawnchair and old .debug builds.
+            applicationIdSuffix ".scooby"
+            resValue("string", "derived_app_name", "Lawnchair (Scooby)")
             minifyEnabled true
             shrinkResources true
             proguardFiles proguardFilesFromAosp + "proguard.pro"
