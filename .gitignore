@@ -20,3 +20,6 @@ __pycache__
 .vscode
 .fleet
 lawnWithQuickstep/release
+
+# ScoobyLawnchair build outputs
+scooby/builds/
