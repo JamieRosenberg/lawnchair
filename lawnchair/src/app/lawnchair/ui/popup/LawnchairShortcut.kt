@@ -10,6 +10,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.SuspendDialogInfo
+import android.net.Uri
+import android.os.Process
 import android.os.UserHandle
 import android.util.Log
 import android.view.View
@@ -68,6 +70,28 @@ class LawnchairShortcut {
                     return@Factory null
                 }
                 UnInstall(activity, itemInfo, view)
+            }
+
+        private val SUPPORTED_STORES = setOf(
+            "com.android.vending",
+            "com.aurora.store",
+            "org.fdroid.fdroid",
+            "org.gdroid.gdroid",
+            "com.looker.droidify",
+            "com.github.librecaptcha.apps.fdroidclient",
+        )
+
+        val OPEN_IN_STORE =
+            SystemShortcut.Factory { activity: BaseDraggingActivity, itemInfo: ItemInfo, originalView: View ->
+                if (itemInfo.itemType != ITEM_TYPE_APPLICATION) return@Factory null
+                // Main profile only: the installer lookup uses the main profile's PackageManager,
+                // and the launch below can't reach a Private Space copy of the store.
+                if (itemInfo.user != Process.myUserHandle()) return@Factory null
+                val packageName = itemInfo.targetComponent?.packageName ?: return@Factory null
+                val installer = PackageManagerHelper.INSTANCE.get(activity)
+                    .getAppInstallerPackage(packageName) ?: return@Factory null
+                if (installer !in SUPPORTED_STORES) return@Factory null
+                OpenInStore(activity, itemInfo, originalView, packageName, installer)
             }
 
         val PAUSE_APPS = SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
@@ -209,6 +233,45 @@ class LawnchairShortcut {
             if (SecondaryDropTarget.performUninstall(view.context, cn, item) != null) {
                 AbstractFloatingView.closeAllOpenViews(target)
             }
+        }
+    }
+
+    class OpenInStore(
+        target: BaseDraggingActivity,
+        itemInfo: ItemInfo,
+        originalView: View,
+        private val packageName: String,
+        private val installerPackage: String,
+    ) : SystemShortcut<BaseDraggingActivity>(
+        R.drawable.ic_open_in_store,
+        R.string.open_in_store_drop_target_label,
+        target,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(v: View) {
+            dismissTaskMenuView()
+            val intent = buildIntent() ?: return
+            // Main-profile item (see OPEN_IN_STORE), so this is a plain startActivity.
+            mTarget.startActivitySafely(v, intent, mItemInfo)
+        }
+
+        private fun buildIntent(): Intent? {
+            val uri = when (installerPackage) {
+                "com.android.vending",
+                "org.gdroid.gdroid",
+                "com.aurora.store",
+                -> "market://details?id=$packageName"
+
+                "org.fdroid.fdroid" -> "https://f-droid.org/packages/$packageName/"
+
+                "com.github.librecaptcha.apps.fdroidclient",
+                "com.looker.droidify",
+                -> "droidify://details?id=$packageName"
+
+                else -> return null
+            }
+            return Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(installerPackage)
         }
     }
 }
