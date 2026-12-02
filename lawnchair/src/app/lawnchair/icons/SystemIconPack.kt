@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.drawable.Drawable
 import android.os.Process
+import app.lawnchair.util.parseComponentKey
 import app.lawnchair.util.requireSystemService
 import com.android.launcher3.R
 import com.android.launcher3.pm.UserCache
@@ -37,7 +38,7 @@ class SystemIconPack(context: Context, pkg: String) : IconPack(context, pkg) {
     override fun getClocks(): MutableSet<ComponentName> = mutableSetOf()
 
     override fun getIcon(iconEntry: IconEntry, iconDpi: Int): Drawable? {
-        val key = ComponentKey.fromString(iconEntry.name)
+        val key = parseComponentKey(iconEntry.name)
         val app = appMap[key] ?: return null
         return app.getIcon(iconDpi)
     }

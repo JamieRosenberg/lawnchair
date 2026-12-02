@@ -32,9 +32,15 @@ fun SelectIconPreference(componentKey: ComponentKey) {
     val context = LocalContext.current
     val label = remember(componentKey) {
         val launcherApps: LauncherApps = context.requireSystemService()
-        val intent = Intent().setComponent(componentKey.componentName)
-        val activity = launcherApps.resolveActivity(intent, componentKey.user)
-        activity.label.toString()
+        val componentName = componentKey.componentName
+        // Upstream #6990 (issue #4988): resolveActivity can return null or throw for other
+        // profiles, which crashed this screen. Fall back to the activity list, then the package.
+        runCatching { launcherApps.resolveActivity(Intent().setComponent(componentName), componentKey.user)?.label?.toString() }.getOrNull()
+            ?: runCatching {
+                launcherApps.getActivityList(componentName.packageName, componentKey.user)
+                    .firstOrNull { it.componentName == componentName }?.label?.toString()
+            }.getOrNull()
+            ?: componentName.packageName
     }
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val navController = LocalNavController.current

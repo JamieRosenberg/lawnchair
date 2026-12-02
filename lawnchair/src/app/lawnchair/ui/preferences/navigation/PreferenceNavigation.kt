@@ -49,6 +49,7 @@ import app.lawnchair.ui.preferences.destinations.SearchProviderPreferences
 import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
+import app.lawnchair.util.parseComponentKey
 import com.android.launcher3.util.ComponentKey
 import soup.compose.material.motion.animation.materialSharedAxisXIn
 import soup.compose.material.motion.animation.materialSharedAxisXOut
@@ -149,7 +150,7 @@ fun PreferenceNavigation(
         composable<SelectIcon> { backStackEntry ->
             val args: SelectIcon = backStackEntry.toRoute()
             val componentKey = args.componentKey
-            val key = ComponentKey.fromString(componentKey)!!
+            val key = parseComponentKey(componentKey)!!
             SelectIconPreference(key)
         }
         composable<IconPicker> { backStackEntry ->

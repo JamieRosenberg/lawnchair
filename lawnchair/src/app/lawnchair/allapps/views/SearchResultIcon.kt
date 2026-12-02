@@ -12,6 +12,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import app.lawnchair.launcher
 import app.lawnchair.search.adapter.SearchTargetCompat
+import app.lawnchair.util.parseComponentKey
 import app.lawnchair.util.runOnMainThread
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
@@ -73,7 +74,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
 
         val extras = target.extras
         val iconComponentKey = extras.getString(SearchResultView.EXTRA_ICON_COMPONENT_KEY)
-            ?.let { ComponentKey.fromString(it) }
+            ?.let { parseComponentKey(it) }
         when {
             target.searchAction != null -> {
                 allowLongClick = false

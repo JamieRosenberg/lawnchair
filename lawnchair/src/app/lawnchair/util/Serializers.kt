@@ -2,6 +2,7 @@
 
 package app.lawnchair.util
 
+import android.content.ComponentName
 import android.content.Intent
 import android.os.UserHandle
 import androidx.core.os.UserHandleCompat
@@ -14,12 +15,26 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
+/**
+ * Parses [ComponentKey.toString] output ("pkg/.Activity#10"). Use this instead of
+ * [ComponentKey.fromString], which reads the suffix as a UID (getUserHandleForUid), so every
+ * Private Space or work-profile key came back as user 0. Upstream fixed it in the submodule
+ * (#6714); we fix it on the Lawnchair side to keep the submodule untouched.
+ */
+fun parseComponentKey(str: String): ComponentKey? {
+    val sep = str.indexOf('#')
+    if (sep < 0) return null
+    val componentName = ComponentName.unflattenFromString(str.substring(0, sep)) ?: return null
+    val userId = str.substring(sep + 1).toIntOrNull() ?: return null
+    return ComponentKey(componentName, UserHandle.of(userId))
+}
+
 @Serializer(forClass = ComponentKey::class)
 object ComponentKeySerializer : KSerializer<ComponentKey> {
     override val descriptor = PrimitiveSerialDescriptor("ComponentKey", PrimitiveKind.STRING)
 
     override fun deserialize(decoder: Decoder): ComponentKey {
-        return ComponentKey.fromString(decoder.decodeString())!!
+        return parseComponentKey(decoder.decodeString())!!
     }
 
     override fun serialize(encoder: Encoder, value: ComponentKey) {

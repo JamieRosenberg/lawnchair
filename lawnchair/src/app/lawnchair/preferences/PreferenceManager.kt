@@ -23,6 +23,7 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.font.FontCache
 import app.lawnchair.util.isGestureNavContractCompatible
 import app.lawnchair.util.isOnePlusStock
+import app.lawnchair.util.parseComponentKey
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.INDEX_DEFAULT
 import com.android.launcher3.model.DeviceGridState
@@ -69,7 +70,7 @@ class PreferenceManager private constructor(private val context: Context) :
     val enableDebugMenu = BoolPref("pref_enableDebugMenu", false)
     val customAppName = object : MutableMapPref<ComponentKey, String>("pref_appNameMap", reloadGrid) {
         override fun flattenKey(key: ComponentKey) = key.toString()
-        override fun unflattenKey(key: String) = ComponentKey.fromString(key)!!
+        override fun unflattenKey(key: String) = parseComponentKey(key)!!
         override fun flattenValue(value: String) = value
         override fun unflattenValue(value: String) = value
     }
