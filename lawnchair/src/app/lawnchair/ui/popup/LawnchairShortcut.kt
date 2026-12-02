@@ -91,7 +91,12 @@ class LawnchairShortcut {
                 val installer = PackageManagerHelper.INSTANCE.get(activity)
                     .getAppInstallerPackage(packageName) ?: return@Factory null
                 if (installer !in SUPPORTED_STORES) return@Factory null
-                OpenInStore(activity, itemInfo, originalView, packageName, installer)
+                // Scooby: one market:// link for every store (Droid-ify doesn't handle upstream's
+                // droidify:// scheme), and only offer it if that store can actually open it.
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
+                    .setPackage(installer)
+                if (activity.packageManager.resolveActivity(intent, 0) == null) return@Factory null
+                OpenInStore(activity, itemInfo, originalView, intent)
             }
 
         val PAUSE_APPS = SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
@@ -240,8 +245,7 @@ class LawnchairShortcut {
         target: BaseDraggingActivity,
         itemInfo: ItemInfo,
         originalView: View,
-        private val packageName: String,
-        private val installerPackage: String,
+        private val intent: Intent,
     ) : SystemShortcut<BaseDraggingActivity>(
         R.drawable.ic_open_in_store,
         R.string.open_in_store_drop_target_label,
@@ -251,27 +255,8 @@ class LawnchairShortcut {
     ) {
         override fun onClick(v: View) {
             dismissTaskMenuView()
-            val intent = buildIntent() ?: return
             // Main-profile item (see OPEN_IN_STORE), so this is a plain startActivity.
             mTarget.startActivitySafely(v, intent, mItemInfo)
-        }
-
-        private fun buildIntent(): Intent? {
-            val uri = when (installerPackage) {
-                "com.android.vending",
-                "org.gdroid.gdroid",
-                "com.aurora.store",
-                -> "market://details?id=$packageName"
-
-                "org.fdroid.fdroid" -> "https://f-droid.org/packages/$packageName/"
-
-                "com.github.librecaptcha.apps.fdroidclient",
-                "com.looker.droidify",
-                -> "droidify://details?id=$packageName"
-
-                else -> return null
-            }
-            return Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(installerPackage)
         }
     }
 }
