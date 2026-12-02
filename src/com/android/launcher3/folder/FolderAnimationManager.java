@@ -149,7 +149,11 @@ public class FolderAnimationManager {
         // Match size/scale of icons in the preview
         float previewScale = rule.scaleForItem(itemsInPreview.size());
         float previewSize = rule.getIconSize() * previewScale;
-        float baseIconSize = getBubbleTextView(itemsInPreview.get(0)).getIconSize();
+        // LC (upstream #7482): the preview can be empty when the folder has no bound child
+        // views yet; fall back to the device profile icon size so opening doesn't crash.
+        float baseIconSize = itemsInPreview.isEmpty()
+                ? mFolder.mActivityContext.getDeviceProfile().iconSizePx
+                : getBubbleTextView(itemsInPreview.get(0)).getIconSize();
         float initialScale = previewSize / baseIconSize * scaleRelativeToDragLayer;
         final float finalScale = 1f;
         float scale = mIsOpening ? initialScale : finalScale;
