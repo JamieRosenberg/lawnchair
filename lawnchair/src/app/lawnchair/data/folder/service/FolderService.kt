@@ -1,6 +1,7 @@
 ﻿package app.lawnchair.data.folder.service
 
 import android.content.Context
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.util.Log
 import app.lawnchair.data.AppDatabase
@@ -11,6 +12,7 @@ import com.android.launcher3.AppFilter
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.pm.UserCache
+import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.MainThreadInitializedObject
 import com.android.launcher3.util.SafeCloseable
 import kotlinx.coroutines.Dispatchers
@@ -29,8 +31,12 @@ class FolderService(val context: Context) : SafeCloseable {
 
     fun getFoldersFlow(): Flow<List<FolderInfo>> {
         return folderDao.getAllFolders().map { folderEntities ->
-            folderEntities.mapNotNull { folderEntity ->
-                getFolderInfo(folderEntity.id, true)
+            withContext(Dispatchers.Default) {
+                // Scooby: one app-list lookup per emission, shared by every folder.
+                val activities = activitiesByKey()
+                folderEntities.mapNotNull { folderEntity ->
+                    folderDao.getFolderWithItems(folderEntity.id)?.let { mapToFolderInfo(it, true, activities) }
+                }
             }
         }
     }
@@ -58,11 +64,15 @@ class FolderService(val context: Context) : SafeCloseable {
 
     suspend fun getFolderInfo(folderId: Int, hasId: Boolean = false): FolderInfo? = withContext(Dispatchers.Default) {
         folderDao.getFolderWithItems(folderId)?.let {
-            mapToFolderInfo(it, hasId)
+            mapToFolderInfo(it, hasId, activitiesByKey())
         }
     }
 
-    private fun mapToFolderInfo(folderWithItems: FolderWithItems, hasId: Boolean): FolderInfo? {
+    private fun mapToFolderInfo(
+        folderWithItems: FolderWithItems,
+        hasId: Boolean,
+        activities: Map<String, LauncherActivityInfo>,
+    ): FolderInfo? {
         return try {
             val domainFolderInfo = FolderInfo().apply {
                 // if no id, launcher automatically creates an id for this
@@ -71,9 +81,7 @@ class FolderService(val context: Context) : SafeCloseable {
             }
 
             folderWithItems.items.sortedBy { it.rank }.forEach { itemEntity ->
-                // Consider caching toItemInfo results if componentKey lookups are slow
-                // and items don't change frequently without folder data changing
-                toItemInfo(itemEntity.componentKey)?.let { appInfo ->
+                activities[itemEntity.componentKey]?.let { AppInfo(context, it, it.user) }?.let { appInfo ->
                     domainFolderInfo.add(appInfo, false)
                 }
             }
@@ -84,16 +92,17 @@ class FolderService(val context: Context) : SafeCloseable {
         }
     }
 
-    private fun toItemInfo(componentKey: String?): AppInfo? {
-        if (launcherApps != null) {
-            return userCache.userProfiles.asSequence()
-                .flatMap { launcherApps.getActivityList(null, it) }
-                .filter { appFilter.shouldShowApp(it.componentName) }
-                .map { AppInfo(context, it, it.user) }
-                .filter { converters.fromComponentKey(it.componentKey) == componentKey }
-                .firstOrNull()
-        }
-        return null
+    // Scooby: was a full app-list scan plus an AppInfo (with PackageManager calls) per
+    // installed app, for every folder item. Now one scan, keyed the same way as before.
+    private fun activitiesByKey(): Map<String, LauncherActivityInfo> {
+        if (launcherApps == null) return emptyMap()
+        return userCache.userProfiles
+            .flatMap { launcherApps.getActivityList(null, it) }
+            .filter { appFilter.shouldShowApp(it.componentName) }
+            .mapNotNull { info ->
+                converters.fromComponentKey(ComponentKey(info.componentName, info.user))?.let { it to info }
+            }
+            .toMap()
     }
 
     suspend fun getAllFolders(): List<FolderInfo> = withContext(Dispatchers.Main) {
