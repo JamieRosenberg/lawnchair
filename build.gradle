@@ -219,10 +219,13 @@ android {
         def keystoreProperties = new Properties()
         keystoreProperties.load(rootProject.file("keystore.properties").newInputStream())
         releaseSigning = signingConfigs.create("release") {
+            // Scooby: the password can come from SCOOBY_KEYSTORE_PASSWORD (scooby/build.sh asks for it),
+            // so keystore.properties needn't hold it. Upstream CI still writes it into the file.
+            def password = System.getenv('SCOOBY_KEYSTORE_PASSWORD')
             keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
+            keyPassword keystoreProperties['keyPassword'] ?: password
             storeFile rootProject.file(keystoreProperties['storeFile'])
-            storePassword keystoreProperties['storePassword']
+            storePassword keystoreProperties['storePassword'] ?: password
         }
     } catch (Exception ignored) {
         releaseSigning = signingConfigs.debug
