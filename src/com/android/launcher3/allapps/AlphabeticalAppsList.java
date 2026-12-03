@@ -235,8 +235,7 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
             appSteam = appSteam.filter(mItemFilter);
             if (mPrivateProviderManager != null) {
                 privateAppStream = privateAppStream
-                        .filter(mPrivateProviderManager.getItemInfoMatcher())
-                        .filter(info -> !isHiddenApp(info));
+                        .filter(mPrivateProviderManager.getItemInfoMatcher());
             }
         }
         appSteam = appSteam.sorted(mAppNameComparator);
@@ -389,13 +388,13 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
                 .log(LAUNCHER_PRIVATE_SPACE_PREINSTALLED_APPS_COUNT);
 
         // Add user installed apps
-        position = addAppsWithSections(split.get(true), position);
+        position = addAppsWithSections(withoutHiddenApps(split.get(true)), position);
         // Add system apps separator.
         if (Flags.privateSpaceSysAppsSeparation()) {
             position = mPrivateProviderManager.addSystemAppsDivider(mAdapterItems);
         }
         // Add system apps.
-        position = addAppsWithSections(split.get(false), position);
+        position = addAppsWithSections(withoutHiddenApps(split.get(false)), position);
 
         return position;
     }
@@ -439,6 +438,12 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
      */
     protected boolean isHiddenApp(AppInfo info) {
         return false;
+    }
+
+    // Display only: mPrivateApps stays unfiltered so the header and Lock stay when every
+    // private app is hidden (same as upstream PR #7642).
+    private List<AppInfo> withoutHiddenApps(List<AppInfo> apps) {
+        return apps.stream().filter(info -> !isHiddenApp(info)).collect(Collectors.toList());
     }
 
     /**
