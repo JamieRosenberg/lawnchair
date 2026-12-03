@@ -48,7 +48,12 @@ sealed interface SearchResultView {
 
     fun handleSearchTargetClick(context: Context, searchTargetIntent: Intent) {
         searchTargetIntent.resolveActivity(context.packageManager)?.let {
-            context.startActivity(searchTargetIntent)
+            try {
+                context.startActivity(searchTargetIntent)
+            } catch (e: SecurityException) {
+                // Some Settings pages resolve but need a system permission (e.g. SIM settings).
+                Toast.makeText(context, "This setting can't be opened from search", Toast.LENGTH_SHORT).show()
+            }
         } ?: run {
             Toast.makeText(context, "No app found to handle this action", Toast.LENGTH_SHORT).show()
         }
